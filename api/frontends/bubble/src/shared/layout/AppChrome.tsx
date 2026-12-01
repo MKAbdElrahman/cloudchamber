@@ -30,7 +30,7 @@ export function AppChrome({ children, section, accountName, onSignOut, onSearch 
     <AppShell
       height="fill"
       contentPadding={0}
-      variant="surface"
+      variant="elevated"
       mobileNav={{ breakpoint: 'md' }}
       sideNav={
         <SideNav

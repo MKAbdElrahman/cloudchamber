@@ -1,32 +1,43 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon } from '@heroicons/react/24/outline'
 
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { HStack, Layout, LayoutContent, LayoutPanel } from '@astryxdesign/core/Layout'
+import { HStack, Layout, LayoutContent, LayoutPanel, VStack } from '@astryxdesign/core/Layout'
 import { Markdown } from '@astryxdesign/core/Markdown'
 import { createMarkdownHeadingLinks } from '@astryxdesign/core/Markdown/plugins'
 import { Outline, useOutlineFromMarkdown } from '@astryxdesign/core/Outline'
 import { Text } from '@astryxdesign/core/Text'
+import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { documentOf, fileKindLabel, loadDocumentBody, RecordingPlayer, type PreviewFile } from '@/features/conversion'
 import { errorMessage } from '@/shared/api'
-import { NoticeBanner, TextSkeleton } from '@/shared/layout'
+import { DETAIL_CONTENT_WIDTH, NoticeBanner, TextSkeleton } from '@/shared/layout'
 
-import { openerKind, type OpenSet } from './fileOpenerContext'
+import { openerKind } from './fileOpenerContext'
 
 /**
- * A player's dialog is as wide as the Astryx showcase shows that player:
- * VideoPlayer at 640, AudioPlayer at 560. A document takes the fullscreen
- * dialog, which sizes itself.
+ * Every viewer is the same sheet over the app. What is read or watched, a
+ * document or a video, takes a detail page's width; an audio player has
+ * nothing to look at, so its sheet is as narrow as the player.
  */
-const DIALOG_WIDTH = { document: undefined, video: 640, audio: 560 } as const
+const DIALOG_WIDTH = { document: DETAIL_CONTENT_WIDTH, video: DETAIL_CONTENT_WIDTH, audio: 560 } as const
+
+/** A viewer's sheet is tall enough to read or watch in, with the app still showing around it. */
+const SHEET_MAX_HEIGHT = '88dvh'
+
+/** The article's measure: Astryx's own width for prose. */
+const ARTICLE_WIDTH = 680
+
+/** The outline beside a document: narrow, so the article keeps the room. */
+const OUTLINE_WIDTH = 240
 
 /** A document as Astryx presents a long read: the Markdown article, with its Outline beside it. */
-function DocumentBody({ token, file }: { token: string; file: PreviewFile }) {
+function DocumentBody({ token, file, isExpanded }: { token: string; file: PreviewFile; isExpanded: boolean }) {
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const document = file.conversion ? documentOf(file.conversion) : undefined
   const body = useQuery({
@@ -44,8 +55,8 @@ function DocumentBody({ token, file }: { token: string; file: PreviewFile }) {
     <Layout
       height="fill"
       end={
-        headings.length > 0 ? (
-          <LayoutPanel isScrollable label="On this page" role="complementary">
+        headings.length > 1 ? (
+          <LayoutPanel isScrollable label="On this page" role="complementary" width={OUTLINE_WIDTH}>
             <Outline items={headings} label="On this page" scrollContainerRef={scrollContainerRef} />
           </LayoutPanel>
         ) : undefined
@@ -69,9 +80,14 @@ function DocumentBody({ token, file }: { token: string; file: PreviewFile }) {
             />
           ) : null}
           {body.data ? (
-            <Markdown id={documentId} plugins={plugins}>
-              {markdown}
-            </Markdown>
+            // Expanded, the article sits in the middle of the screen, as a page being read does.
+            <VStack hAlign={isExpanded ? 'center' : 'start'}>
+              <VStack width={ARTICLE_WIDTH} maxWidth="100%">
+                <Markdown id={documentId} plugins={plugins} contentWidth="100%" headingLevelStart={2}>
+                  {markdown}
+                </Markdown>
+              </VStack>
+            </VStack>
           ) : null}
         </LayoutContent>
       }
@@ -79,23 +95,50 @@ function DocumentBody({ token, file }: { token: string; file: PreviewFile }) {
   )
 }
 
+/** A file's kind and when it last changed, on one quiet line under its name. The same for every viewer. */
+function FileFacts({ file }: { file: PreviewFile }) {
+  return (
+    <HStack gap={1} vAlign="center">
+      <Text type="supporting" color="secondary">
+        {fileKindLabel(file)}
+      </Text>
+      {file.date ? (
+        <>
+          <Text type="supporting" color="secondary">
+            ·
+          </Text>
+          <Text type="supporting" color="secondary">
+            <Timestamp value={file.date} format="relative" />
+          </Text>
+        </>
+      ) : null}
+    </HStack>
+  )
+}
+
+/** When a recording was added, in the person's own date format: the audio player's title, as the name is already above it. */
+function recordedOn(date: string): string {
+  return new Intl.DateTimeFormat(navigator.language || 'en', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(date))
+}
+
 type FileDialogProps = {
   token: string
-  set: OpenSet | null
-  onShow: (index: number) => void
+  file: PreviewFile | null
   onClose: () => void
 }
 
 /**
- * Every file opens in an Astryx Dialog with its DialogHeader: the name, where
- * it sits among its kind with previous and next, and Get info. A document
- * takes the fullscreen dialog; a video or audio takes a standard one, its
- * player filling it.
+ * Every file opens in the same Astryx Dialog with the same DialogHeader: the
+ * name, its kind, full screen for a document, Get info and close. Only what fills it differs: the article, or the player.
  */
-export function FileDialog({ token, set, onShow, onClose }: FileDialogProps) {
+export function FileDialog({ token, file, onClose }: FileDialogProps) {
   const navigate = useNavigate()
-  const file = set ? set.items[set.index] : null
   const kind = file ? openerKind(file) : 'document'
+  // A document can take the whole screen to be read; the video player has its own full screen.
+  // Each file starts as the sheet over the app.
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const canExpand = kind === 'document'
+  const isExpanded = canExpand && file != null && expandedId === file.id
   const close = (isOpen: boolean) => {
     if (!isOpen) onClose()
   }
@@ -104,44 +147,33 @@ export function FileDialog({ token, set, onShow, onClose }: FileDialogProps) {
     <Dialog
       isOpen={file != null}
       onOpenChange={close}
-      variant={kind === 'document' ? 'fullscreen' : 'standard'}
+      variant={isExpanded ? 'fullscreen' : 'standard'}
       width={DIALOG_WIDTH[kind]}
+      maxHeight={SHEET_MAX_HEIGHT}
     >
-      {file && set ? (
+      {file ? (
         <Layout
           height="fill"
           header={
             <DialogHeader
               title={file.name}
-              subtitle={fileKindLabel(file)}
+              subtitle={<FileFacts file={file} />}
               onOpenChange={close}
               endContent={
                 <HStack gap={1} vAlign="center">
-                  {set.items.length > 1 ? (
-                    <>
-                      <Text type="supporting">{`${set.index + 1} of ${set.items.length}`}</Text>
-                      <IconButton
-                        label="Previous file"
-                        tooltip="Previous file"
-                        variant="ghost"
-                        icon={<Icon icon="chevronLeft" />}
-                        onClick={() => onShow(set.index - 1)}
-                        isDisabled={set.index === 0}
-                      />
-                      <IconButton
-                        label="Next file"
-                        tooltip="Next file"
-                        variant="ghost"
-                        icon={<Icon icon="chevronRight" />}
-                        onClick={() => onShow(set.index + 1)}
-                        isDisabled={set.index === set.items.length - 1}
-                      />
-                    </>
+                  {canExpand ? (
+                    <IconButton
+                      label={isExpanded ? 'Exit full screen' : 'Full screen'}
+                      tooltip={isExpanded ? 'Exit full screen' : 'Full screen'}
+                      variant="ghost"
+                      icon={<Icon icon={isExpanded ? ArrowsPointingInIcon : ArrowsPointingOutIcon} />}
+                      onClick={() => setExpandedId(isExpanded ? null : file.id)}
+                    />
                   ) : null}
                   {file.infoHref ? (
                     <IconButton
-                      label="Get info"
-                      tooltip="Get info"
+                      label="Conversion details"
+                      tooltip="Conversion details"
                       variant="ghost"
                       icon={<Icon icon="info" />}
                       onClick={() => {
@@ -156,7 +188,7 @@ export function FileDialog({ token, set, onShow, onClose }: FileDialogProps) {
           }
           content={
             kind === 'document' ? (
-              <DocumentBody token={token} file={file} />
+              <DocumentBody token={token} file={file} isExpanded={isExpanded} />
             ) : (
               <LayoutContent>
                   {file.fileId ? (
@@ -166,8 +198,7 @@ export function FileDialog({ token, set, onShow, onClose }: FileDialogProps) {
                       fileId={file.fileId}
                       name={file.name}
                       kind={kind}
-                      onPreviousTrack={kind === 'audio' && set.index > 0 ? () => onShow(set.index - 1) : undefined}
-                      onNextTrack={kind === 'audio' && set.index < set.items.length - 1 ? () => onShow(set.index + 1) : undefined}
+                      title={file.date ? recordedOn(file.date) : undefined}
                     />
                   ) : null}
               </LayoutContent>

@@ -1,8 +1,7 @@
 import { APP_THEMES, DEFAULT_THEME_ID, type AppThemeId } from './themes'
 
 /** The one place the theme and color mode are kept. index.html reads it too, before first paint. */
-// v2: the CloudChamber theme became the default, so a choice saved before it starts over.
-export const APPEARANCE_STORAGE_KEY = 'bubble.appearance.v2'
+export const APPEARANCE_STORAGE_KEY = 'bubble.appearance'
 
 export type ColorMode = 'light' | 'dark' | 'system'
 

@@ -12,8 +12,6 @@ import '@astryxdesign/lab/lab.css'
 import '@astryxdesign/theme-neutral/theme.css'
 import '@astryxdesign/theme-stone/theme.css'
 import '@astryxdesign/theme-matcha/theme.css'
-import '@/themes/cloudchamber/cloudchamber.fonts.css'
-import '@/themes/cloudchamber/cloudchamber.css'
 
 import { AstryxProviders } from '@/app/AstryxProviders'
 import { RouterLink } from '@/app/RouterLink'

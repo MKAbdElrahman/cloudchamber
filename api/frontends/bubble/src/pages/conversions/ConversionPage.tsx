@@ -184,8 +184,8 @@ export function ConversionPage({ token }: { token: string }) {
               conversion={conversion}
               recording={{ name: conversion.fileName || 'Source file', kind }}
               stages={progress?.stages}
-              onOpenRecording={recording ? () => opener.openFile([recording], 0) : undefined}
-              onOpenDocument={document ? () => opener.openFile([document], 0) : undefined}
+              onOpenRecording={recording ? () => opener.openFile(recording) : undefined}
+              onOpenDocument={document ? () => opener.openFile(document) : undefined}
             />
           </VStack>
         </Section>

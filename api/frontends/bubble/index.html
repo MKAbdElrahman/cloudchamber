@@ -11,9 +11,9 @@
       // Before first paint, apply the saved Astryx theme and mode (see shared/theme/appearanceStorage.ts)
       // so the page does not flash in the default theme. After mount, Astryx's Theme owns them.
       try {
-        var saved = JSON.parse(localStorage.getItem('bubble.appearance.v2') || 'null') || {}
+        var saved = JSON.parse(localStorage.getItem('bubble.appearance') || 'null') || {}
         var root = document.documentElement
-        root.setAttribute('data-astryx-theme', saved.themeId || 'cloudchamber')
+        root.setAttribute('data-astryx-theme', saved.themeId || 'neutral')
         if (saved.colorMode === 'light' || saved.colorMode === 'dark') root.setAttribute('data-theme', saved.colorMode)
       } catch (e) {}
     </script>

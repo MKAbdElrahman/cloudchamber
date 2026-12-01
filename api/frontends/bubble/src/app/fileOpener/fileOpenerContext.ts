@@ -10,15 +10,9 @@ export function openerKind(file: Pick<PreviewFile, 'type' | 'kind'>): OpenerKind
   return file.kind === 'audio' ? 'audio' : 'video'
 }
 
-/** The files one opener moves through, and the one it shows. */
-export type OpenSet = { items: PreviewFile[]; index: number }
-
 export type FileOpenerApi = {
-  /**
-   * Open `items[index]` in the dialog made for its kind. Previous and next
-   * move only through the files of the same kind in `items`.
-   */
-  openFile: (items: PreviewFile[], index: number) => void
+  /** Open the file in the dialog made for its kind. */
+  openFile: (file: PreviewFile) => void
   /** Whether this file is the one open. */
   isOpen: (fileId: string) => boolean
 }

@@ -86,7 +86,7 @@ export function ProjectHomePage({ token }: { token: string }) {
   const pending = conversions.isPending || files.isPending
   const loadError = conversions.error ?? files.error
 
-  const open = (entry: FileEntry) => opener.openFile(entries.map(toPreview), entries.indexOf(entry))
+  const open = (entry: FileEntry) => opener.openFile(toPreview(entry))
   usePageCommands([{ id: 'add-file', label: 'Add file', keys: 'n', run: () => setAdding(true) }])
   usePaletteFiles(entries.map((entry) => ({ id: `${entry.type}-${entry.id}`, name: entry.name, open: () => open(entry) })))
   const addButton = <Button label="Add file" variant="primary" tooltip="Add file (N)" icon={<Icon icon="upload" />} onClick={() => setAdding(true)} />

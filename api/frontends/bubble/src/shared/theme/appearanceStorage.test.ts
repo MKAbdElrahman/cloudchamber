@@ -15,8 +15,8 @@ Object.defineProperty(globalThis, 'localStorage', {
 describe('appearance storage', () => {
   beforeEach(() => storage.clear())
 
-  it('defaults to the CloudChamber theme and the system mode', () => {
-    expect(readAppearance()).toEqual({ themeId: 'cloudchamber', colorMode: 'system' })
+  it('defaults to the neutral theme and the system mode', () => {
+    expect(readAppearance()).toEqual({ themeId: 'neutral', colorMode: 'system' })
   })
 
   it('reads back what it wrote', () => {
@@ -26,6 +26,6 @@ describe('appearance storage', () => {
 
   it('ignores values it does not know', () => {
     localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ themeId: 'nope', colorMode: 'sepia' }))
-    expect(readAppearance()).toEqual({ themeId: 'cloudchamber', colorMode: 'system' })
+    expect(readAppearance()).toEqual({ themeId: 'neutral', colorMode: 'system' })
   })
 })

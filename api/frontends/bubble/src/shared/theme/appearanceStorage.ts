@@ -1,102 +1,31 @@
 import { APP_THEMES, DEFAULT_THEME_ID, type AppThemeId } from './themes'
 
-export const APPEARANCE_STORAGE_KEY = 'bubble.appearance.v1'
-const PREVIOUS_APPEARANCE_KEY = 'cloudchamber.appearance.v1'
-const LEGACY_THEME_KEY = 'cloudchamber.astryx-theme'
-const LEGACY_MODE_KEY = 'cloudchamber.astryx-color-mode'
+/** The one place the theme and color mode are kept. index.html reads it too, before first paint. */
+// v2: the CloudChamber theme became the default, so a choice saved before it starts over.
+export const APPEARANCE_STORAGE_KEY = 'bubble.appearance.v2'
 
 export type ColorMode = 'light' | 'dark' | 'system'
 
-export type AppearanceSnapshot = {
-  v: 1
-  themeId: AppThemeId
-  colorMode: ColorMode
-}
+export type Appearance = { themeId: AppThemeId; colorMode: ColorMode }
 
-function isColorMode(v: unknown): v is ColorMode {
-  return v === 'light' || v === 'dark' || v === 'system'
-}
+const DEFAULT_APPEARANCE: Appearance = { themeId: DEFAULT_THEME_ID, colorMode: 'system' }
 
-function isThemeId(v: unknown): v is AppThemeId {
-  return typeof v === 'string' && v in APP_THEMES
-}
-
-function parseSnapshot(raw: string | null): AppearanceSnapshot | undefined {
-  if (!raw) return undefined
+export function readAppearance(): Appearance {
   try {
-    const parsed = JSON.parse(raw) as Partial<AppearanceSnapshot>
-    if (parsed.v === 1 && isThemeId(parsed.themeId) && isColorMode(parsed.colorMode)) {
-      return { v: 1, themeId: parsed.themeId, colorMode: parsed.colorMode }
+    const saved = JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY) ?? 'null') as Partial<Appearance> | null
+    return {
+      themeId: saved?.themeId && saved.themeId in APP_THEMES ? saved.themeId : DEFAULT_APPEARANCE.themeId,
+      colorMode: saved?.colorMode === 'light' || saved?.colorMode === 'dark' ? saved.colorMode : 'system',
     }
   } catch {
-    return undefined
+    return DEFAULT_APPEARANCE
   }
-  return undefined
 }
 
-export function readAppearance(): AppearanceSnapshot {
+export function writeAppearance(appearance: Appearance) {
   try {
-    const current = parseSnapshot(localStorage.getItem(APPEARANCE_STORAGE_KEY))
-    if (current) return current
-    const previous = parseSnapshot(localStorage.getItem(PREVIOUS_APPEARANCE_KEY))
-    if (previous) {
-      writeAppearance(previous)
-      localStorage.removeItem(PREVIOUS_APPEARANCE_KEY)
-      return previous
-    }
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearance))
   } catch {
-    /* ignore */
+    // Storage can be off (private mode); the choice then lasts for this visit only.
   }
-
-  let themeId: AppThemeId = DEFAULT_THEME_ID
-  let colorMode: ColorMode = 'system'
-  try {
-    const legacyTheme = localStorage.getItem(LEGACY_THEME_KEY)
-    const legacyMode = localStorage.getItem(LEGACY_MODE_KEY)
-    if (isThemeId(legacyTheme)) themeId = legacyTheme
-    if (isColorMode(legacyMode)) colorMode = legacyMode
-  } catch {
-    /* ignore */
-  }
-
-  const snapshot: AppearanceSnapshot = { v: 1, themeId, colorMode }
-  writeAppearance(snapshot)
-  return snapshot
-}
-
-export function writeAppearance(snapshot: AppearanceSnapshot) {
-  try {
-    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(snapshot))
-    localStorage.removeItem(PREVIOUS_APPEARANCE_KEY)
-    localStorage.removeItem(LEGACY_THEME_KEY)
-    localStorage.removeItem(LEGACY_MODE_KEY)
-  } catch {
-    /* ignore */
-  }
-}
-
-/** Resolved light/dark for document bootstrap before React. */
-export function resolveDocumentColorMode(colorMode: ColorMode): 'light' | 'dark' {
-  if (colorMode === 'light' || colorMode === 'dark') return colorMode
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark'
-  }
-  return 'light'
-}
-
-/**
- * First paint only. After mount, Theme owns these attributes and reset.css
- * maps `data-theme` to `color-scheme`, which is what `light-dark()` follows.
- * System omits `data-theme`. An inline `color-scheme` would beat that map and
- * freeze the first paint, so this clears one if a previous script left it.
- */
-export function applyAppearanceToDocument(snapshot: AppearanceSnapshot) {
-  const root = document.documentElement
-  root.setAttribute('data-astryx-theme', APP_THEMES[snapshot.themeId].theme.name)
-  root.style.removeProperty('color-scheme')
-  if (snapshot.colorMode === 'system') {
-    root.removeAttribute('data-theme')
-    return
-  }
-  root.setAttribute('data-theme', snapshot.colorMode)
 }

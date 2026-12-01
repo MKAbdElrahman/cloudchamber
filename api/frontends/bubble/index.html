@@ -2,43 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f1f1f1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <!-- Filled from the Astryx theme's --color-background-body token by ThemeDocumentSync. -->
+    <meta name="theme-color" />
     <title>CloudChamber</title>
     <script>
-      (function () {
-        var KEY = 'bubble.appearance.v1'
-        var PREV = 'cloudchamber.appearance.v1'
-        var LT = 'cloudchamber.astryx-theme'
-        var LM = 'cloudchamber.astryx-color-mode'
-        var theme = 'neutral'
-        var mode = 'system'
-        try {
-          var raw = localStorage.getItem(KEY) || localStorage.getItem(PREV)
-          if (raw) {
-            var o = JSON.parse(raw)
-            if (o && o.themeId) theme = o.themeId
-            if (o && o.colorMode) mode = o.colorMode
-          } else {
-            var lt = localStorage.getItem(LT)
-            var lm = localStorage.getItem(LM)
-            if (lt) theme = lt
-            if (lm) mode = lm
-          }
-          var root = document.documentElement
-          root.setAttribute('data-astryx-theme', theme)
-          root.style.removeProperty('color-scheme')
-          if (mode === 'light' || mode === 'dark') {
-            root.setAttribute('data-theme', mode)
-          } else {
-            root.removeAttribute('data-theme')
-          }
-        } catch (e) {}
-      })()
+      // Before first paint, apply the saved Astryx theme and mode (see shared/theme/appearanceStorage.ts)
+      // so the page does not flash in the default theme. After mount, Astryx's Theme owns them.
+      try {
+        var saved = JSON.parse(localStorage.getItem('bubble.appearance.v2') || 'null') || {}
+        var root = document.documentElement
+        root.setAttribute('data-astryx-theme', saved.themeId || 'cloudchamber')
+        if (saved.colorMode === 'light' || saved.colorMode === 'dark') root.setAttribute('data-theme', saved.colorMode)
+      } catch (e) {}
     </script>
   </head>
   <body>

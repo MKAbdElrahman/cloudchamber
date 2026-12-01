@@ -1,50 +1,25 @@
-import { commandRun, createRun, getRun, listRuns, type RunCommand, type RunPhase } from '@/shared/runs'
+import { commandRun, createRun, getRun, listRuns, type RunCommand } from '@/shared/runs'
 import { apiFetch } from '@/shared/api'
-import type { Conversion, ConversionInput, ConversionResult, ConversionRun } from './types'
 
-/** The workflow that turns one recording into one document. */
-export const MEDIA2DOC_WORKFLOW = 'media2doc'
+import type { Conversion, ConversionRun } from './types'
+import { DEFAULT_WORKFLOW, workflowAdapter } from './workflows'
 
 type NamedFile = { id: string; name: string }
 
-/** The job status a run phase shows as. The pages keep one vocabulary. */
-function statusOf(phase: RunPhase): string {
-  switch (phase) {
-    case 'pending':
-      return 'submitted'
-    case 'succeeded':
-      return 'completed'
-    case 'terminated':
-      return 'canceled'
-    case 'running':
-    case 'paused':
-    case 'failed':
-      return phase
-    case 'canceled':
-      return phase
-  }
-}
-
-/** A run as a conversion. `names` maps a file id to its name in the project. */
-export function jobFromRun(run: ConversionRun, names: Map<string, string> = new Map()): Conversion {
-  const result = run.status.result ?? undefined
-  const fileId = run.spec.input?.fileId ?? result?.sourceFileId
-  const documentFileId = result?.documentFileId
+/** A run as a conversion, read by its workflow's adapter. `names` maps a file id to its name in the project. */
+export function conversionFromRun(run: ConversionRun, names: Map<string, string> = new Map()): Conversion {
+  const adapter = workflowAdapter(run.workflow)
+  const fileId = adapter.inputFileId(run)
   return {
     id: run.id,
     run,
+    workflow: run.workflow,
     ownerId: run.ownerId,
     projectId: run.projectId,
     fileId,
     fileName: fileId ? names.get(fileId) : undefined,
-    status: statusOf(run.status.phase),
-    failureMessage: run.status.phase === 'failed' ? (run.status.message ?? null) : null,
     steps: run.status.steps ?? [],
-    audioFileId: result?.audioFileId,
-    transcriptFileId: result?.transcriptFileId,
-    keyFramesFileId: result?.keyFramesFileId,
-    documentFileId,
-    documentName: documentFileId ? names.get(documentFileId) : undefined,
+    outputs: adapter.outputs(run, names),
     dateCreated: run.dateCreated,
     dateUpdated: run.dateUpdated,
   }
@@ -63,9 +38,9 @@ async function fileNames(token: string, projectId: string): Promise<Map<string, 
   }
 }
 
-export async function createJob(token: string, projectId: string, fileId: string, idempotencyKey?: string): Promise<Conversion> {
-  const run = await createRun<ConversionInput, ConversionResult>(token, { workflow: MEDIA2DOC_WORKFLOW, projectId, input: { fileId }, idempotencyKey })
-  return jobFromRun(run)
+export async function createConversion(token: string, projectId: string, fileId: string, idempotencyKey?: string): Promise<Conversion> {
+  const run = await createRun(token, { workflow: DEFAULT_WORKFLOW, projectId, input: { fileId }, idempotencyKey })
+  return conversionFromRun(run)
 }
 
 export function readFileURL(token: string, fileId: string) {
@@ -76,20 +51,20 @@ export function readFileURL(token: string, fileId: string) {
 }
 
 /** The conversions in one project, newest first. */
-export async function listJobs(token: string, projectId: string): Promise<Conversion[]> {
+export async function listConversions(token: string, projectId: string): Promise<Conversion[]> {
   const [runs, names] = await Promise.all([
-    listRuns<ConversionInput, ConversionResult>(token, { projectId, workflow: MEDIA2DOC_WORKFLOW }),
+    listRuns(token, { projectId, workflow: DEFAULT_WORKFLOW }),
     fileNames(token, projectId),
   ])
-  return runs.map((run) => jobFromRun(run, names))
+  return runs.map((run) => conversionFromRun(run, names))
 }
 
-export async function getJob(token: string, jobId: string): Promise<Conversion> {
-  const run = await getRun<ConversionInput, ConversionResult>(token, jobId)
-  return jobFromRun(run, await fileNames(token, run.projectId))
+export async function getConversion(token: string, conversionId: string): Promise<Conversion> {
+  const run = await getRun(token, conversionId)
+  return conversionFromRun(run, await fileNames(token, run.projectId))
 }
 
 /** Give a conversion a command. It is a run, so it takes the commands every run takes. */
-export async function commandJob(token: string, jobId: string, command: RunCommand): Promise<Conversion> {
-  return jobFromRun(await commandRun<ConversionInput, ConversionResult>(token, jobId, command))
+export async function commandConversion(token: string, conversionId: string, command: RunCommand): Promise<Conversion> {
+  return conversionFromRun(await commandRun(token, conversionId, command))
 }

@@ -49,11 +49,6 @@ export function parseServiceJwt(token: string): ServiceJwtClaims | null {
   }
 }
 
-/** @deprecated Prefer {@link parseServiceJwt}. */
-export function jwtSubject(token: string): string | null {
-  return parseServiceJwt(token)?.sub ?? null
-}
-
 export function isUserUuid(value: string): boolean {
   return UUID_RE.test(value.trim())
 }
@@ -95,11 +90,5 @@ export function accountDisplayLabel(
 
   if (sub.length > 32) return `${sub.slice(0, 8)}…`
 
-  return sub
-}
-
-export function shortUserId(sub: string): string {
-  if (isUserUuid(sub)) return sub
-  if (sub.length > 36) return `${sub.slice(0, 8)}…${sub.slice(-4)}`
   return sub
 }

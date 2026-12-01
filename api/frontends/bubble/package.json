@@ -14,10 +14,11 @@
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.11",
-    "@astryxdesign/theme-matcha": "^0.7.11",
-    "@astryxdesign/theme-neutral": "^0.7.11",
-    "@astryxdesign/theme-stone": "^0.7.11",
+    "@astryxdesign/core": "0.7.18-canary.gfca8508",
+    "@astryxdesign/lab": "0.7.18-canary.gfca8508",
+    "@astryxdesign/theme-matcha": "0.7.18-canary.gfca8508",
+    "@astryxdesign/theme-neutral": "0.7.18-canary.gfca8508",
+    "@astryxdesign/theme-stone": "0.7.18-canary.gfca8508",
     "@astryxdesign/vega": "0.7.12-canary.ccb4a6d",
     "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "^0.19.1",
@@ -30,7 +31,7 @@
     "vega-lite": "^6.5.0"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.11",
+    "@astryxdesign/cli": "0.7.18-canary.gfca8508",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",

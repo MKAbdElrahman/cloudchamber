@@ -8,11 +8,13 @@ import '@astryxdesign/theme-stone/fonts.css'
 import '@astryxdesign/theme-matcha/fonts.css'
 import '@astryxdesign/core/reset.css'
 import '@astryxdesign/core/astryx.css'
+import '@astryxdesign/lab/lab.css'
 import '@astryxdesign/theme-neutral/theme.css'
 import '@astryxdesign/theme-stone/theme.css'
 import '@astryxdesign/theme-matcha/theme.css'
+import '@/themes/cloudchamber/cloudchamber.fonts.css'
+import '@/themes/cloudchamber/cloudchamber.css'
 
-import { applyAppearanceToDocument, readAppearance } from '@/shared/theme'
 import { AstryxProviders } from '@/app/AstryxProviders'
 import { RouterLink } from '@/app/RouterLink'
 import { SessionProvider } from '@/shared/auth'
@@ -27,8 +29,6 @@ const queryClient = new QueryClient({
     },
   },
 })
-
-applyAppearanceToDocument(readAppearance())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

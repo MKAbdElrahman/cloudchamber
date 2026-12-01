@@ -1,6 +1,6 @@
 import { apiFetch } from '@/shared/api'
 
-import { readProjects, removeProject, replaceProjectId } from './store'
+import { readProjects, removeProject } from './store'
 import type { Project, ProjectFile } from './types'
 
 const MIGRATED_KEY = 'bubble.projects.migrated.v1'
@@ -95,7 +95,8 @@ async function migrateLocalProjects(token: string, server: Project[]) {
     const existing = known.find((item) => sameName(item.name, project.name))
     const next = existing ?? (await createOnServer(token, project.name))
     if (!existing) known.push(next)
-    replaceProjectId(project.id, next.id)
+    // The server now holds this project; the browser's copy is no longer needed.
+    removeProject(project.id)
   }
 }
 
@@ -149,3 +150,9 @@ export function listProjectFiles(token: string, projectId: string) {
   }).then((data) => data.items ?? [])
 }
 
+
+/** Delete one file from its project. */
+export async function deleteFile(token: string, fileId: string): Promise<void> {
+  // keepalive: a delete sent as the page goes away must still reach the server.
+  await apiFetch<null>(`/v1/files/${encodeURIComponent(fileId)}`, { method: 'DELETE', token, keepalive: true })
+}

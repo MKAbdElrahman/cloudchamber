@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { jobFromRun } from './api'
+import { conversionFromRun } from './api'
 import type { ConversionRun } from './types'
 
 function run(partial: Partial<ConversionRun['status']>, spec: Partial<ConversionRun['spec']> = {}): ConversionRun {
@@ -18,36 +18,27 @@ function run(partial: Partial<ConversionRun['status']>, spec: Partial<Conversion
   }
 }
 
-describe('jobFromRun', () => {
+describe('conversionFromRun', () => {
   it('reads the recording from the input and its name from the project files', () => {
-    const job = jobFromRun(run({}), new Map([['file-1', 'week-03.mp4']]))
-    expect(job).toMatchObject({ id: 'run-1', projectId: 'project-1', fileId: 'file-1', fileName: 'week-03.mp4', status: 'running' })
-    expect(job.documentFileId).toBeUndefined()
-  })
-
-  it('keeps one status vocabulary for the pages', () => {
-    expect(jobFromRun(run({ phase: 'pending' })).status).toBe('submitted')
-    expect(jobFromRun(run({ phase: 'succeeded' })).status).toBe('completed')
-    expect(jobFromRun(run({ phase: 'terminated' })).status).toBe('canceled')
-    expect(jobFromRun(run({ phase: 'paused' })).status).toBe('paused')
+    const job = conversionFromRun(run({}), new Map([['file-1', 'week-03.mp4']]))
+    expect(job).toMatchObject({ id: 'run-1', projectId: 'project-1', fileId: 'file-1', fileName: 'week-03.mp4' })
+    expect(job.outputs).toEqual([])
   })
 
   it('reads the produced files from the result of a finished run', () => {
-    const job = jobFromRun(
+    const job = conversionFromRun(
       run({ phase: 'succeeded', result: { sourceFileId: 'file-1', audioFileId: 'audio-1', transcriptFileId: 'transcript-1', documentFileId: 'doc-1' } }),
       new Map([['doc-1', 'week-03.md']]),
     )
-    expect(job).toMatchObject({ audioFileId: 'audio-1', transcriptFileId: 'transcript-1', documentFileId: 'doc-1', documentName: 'week-03.md' })
-    expect(job.keyFramesFileId).toBeUndefined()
-  })
-
-  it('carries the failure message only for a failed run', () => {
-    expect(jobFromRun(run({ phase: 'failed', message: 'boom' })).failureMessage).toBe('boom')
-    expect(jobFromRun(run({ phase: 'canceled', message: 'ignored' })).failureMessage).toBeNull()
+    expect(job.outputs).toEqual([
+      { role: 'audio', label: 'Audio', fileId: 'audio-1', name: undefined },
+      { role: 'transcript', label: 'Transcript', fileId: 'transcript-1', name: undefined },
+      { role: 'document', label: 'Document', fileId: 'doc-1', name: 'week-03.md' },
+    ])
   })
 
   it('carries the run itself, for the parts of a page that work on any run', () => {
     const source = run({}, { suspend: true })
-    expect(jobFromRun(source).run).toBe(source)
+    expect(conversionFromRun(source).run).toBe(source)
   })
 })

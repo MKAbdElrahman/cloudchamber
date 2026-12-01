@@ -1,1 +1,2 @@
-export { fileIdFromObjectKey, fileIdFromSourceRef, fileNameFromSourceRef, sourceMediaKind, type SourceMediaKind } from './sourceMedia'
+export { fileIdFromObjectKey, sourceMediaKind, type SourceMediaKind } from './sourceMedia'
+export { faceFileName, knownMediaName, mediaKindOf, mediaLabel, type FileFace } from './fileName'

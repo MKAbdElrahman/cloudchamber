@@ -10,12 +10,6 @@ export function fileIdFromObjectKey(objectKey: string): string | null {
 }
 
 /** File id carried by an older s3:// source ref. New recordings store the id directly. */
-export function fileIdFromSourceRef(sourceRef: string | undefined): string | null {
-  if (!sourceRef) return null
-  const key = objectKeyFromSourceRef(sourceRef) ?? sourceRef
-  return fileIdFromObjectKey(key)
-}
-
 export type SourceMediaKind = 'video' | 'audio' | 'unknown'
 
 function objectKeyFromSourceRef(sourceRef: string): string | null {

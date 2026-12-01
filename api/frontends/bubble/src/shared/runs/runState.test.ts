@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { activeStepIndex, allowedCommands, isRunMoving, pendingRequest, stepViews } from './runState'
+import { activeStepIndex, allowedCommands, isRunMoving, stepViews } from './runState'
 import type { Run, RunStep } from './types'
 
 type State = Pick<Run, 'spec' | 'status' | 'settled'>
@@ -46,18 +46,6 @@ describe('allowedCommands', () => {
   })
 })
 
-describe('pendingRequest', () => {
-  it('is the difference between what was asked and what was observed', () => {
-    expect(pendingRequest(run('running'))).toBeNull()
-    expect(pendingRequest(run('running', { suspend: true }))).toBe('pausing')
-    expect(pendingRequest(run('paused', { suspend: true }))).toBeNull()
-    expect(pendingRequest(run('paused'))).toBe('resuming')
-    expect(pendingRequest(run('running', { cancel: true }))).toBe('canceling')
-    expect(pendingRequest(run('failed', { attempt: 2 }))).toBe('restarting')
-    expect(pendingRequest(run('failed'))).toBeNull()
-  })
-})
-
 describe('isRunMoving', () => {
   it('stops reading a run once it has closed and nothing more was asked', () => {
     expect(isRunMoving(run('running'))).toBe(true)
@@ -86,6 +74,28 @@ describe('stepViews', () => {
       ['paused', 'Paused.', 0.3],
       ['failed', 'No disk.', undefined],
       ['canceled', 'Canceled.', undefined],
+    ])
+  })
+
+  it('times a step that has ended, and not one that is still live or never started', () => {
+    const views = stepViews(
+      [
+        step('a', 'done', { dateStarted: '2026-11-30T10:00:00.000Z', dateUpdated: '2026-11-30T10:00:00.400Z' }),
+        step('b', 'canceled', { dateStarted: '2026-11-30T10:00:01Z', dateUpdated: '2026-11-30T10:00:13Z' }),
+        step('c', 'working', { dateStarted: '2026-11-30T10:00:13Z', dateUpdated: '2026-11-30T10:00:20Z' }),
+      ],
+      workflow,
+    )
+    expect(views.map((view) => view.durationMs)).toEqual([400, 12_000, undefined])
+    expect(stepViews([step('a', 'done')], workflow)[0].durationMs).toBeUndefined()
+  })
+
+  it('matches steps a run recorded under an older workflow name to the workflow\'s steps', () => {
+    const named = { steps: [{ key: 'media2doc.ResolveSource', label: 'Resolve source' }, { key: 'media2doc.Transcribe', label: 'Transcribe' }] }
+    const views = stepViews([step('video.ResolveSource', 'done'), step('video.Transcribe', 'working')], named)
+    expect(views.map((view) => [view.label, view.state])).toEqual([
+      ['Resolve source', 'done'],
+      ['Transcribe', 'current'],
     ])
   })
 

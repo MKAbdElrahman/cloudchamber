@@ -10,7 +10,7 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
   const [colorMode, setColorModeState] = useState<ColorMode>(initial.colorMode)
 
   useEffect(() => {
-    writeAppearance({ v: 1, themeId, colorMode })
+    writeAppearance({ themeId, colorMode })
   }, [themeId, colorMode])
 
   const setThemeId = useCallback((id: AppThemeId) => setThemeIdState(id), [])

@@ -1,3 +1,4 @@
+import { spanMs } from './duration'
 import type { Workflow, Run, RunCommand, RunPhase, RunStep } from './types'
 
 /** A run whose execution has closed. A new attempt may still have been asked for. */
@@ -23,22 +24,7 @@ export function isRunMoving(run: Pick<Run, 'settled' | 'status'>): boolean {
   return !run.settled || !isClosedPhase(run.status.phase)
 }
 
-/** What was asked for and has not happened yet. */
-export type RunRequest = 'pausing' | 'resuming' | 'canceling' | 'restarting'
 
-/**
- * The request the platform is still acting on. It is the difference between
- * what the run is asked to do and what was last observed.
- */
-export function pendingRequest(run: Pick<Run, 'spec' | 'status' | 'settled'>): RunRequest | null {
-  const { spec, status } = run
-  if (run.settled) return null
-  if (spec.attempt > status.attempt && status.attempt > 0) return spec.cancel ? 'canceling' : 'restarting'
-  if (spec.cancel) return 'canceling'
-  if (spec.suspend && status.phase === 'running') return 'pausing'
-  if (!spec.suspend && status.phase === 'paused') return 'resuming'
-  return null
-}
 
 /**
  * The commands that apply to a run now. It mirrors the rules the service
@@ -64,6 +50,8 @@ export type StepView = {
   detail: string
   /** Fraction of the step, when the worker has measured one. */
   progress?: number
+  /** How long the step took, once it has ended. */
+  durationMs?: number
 }
 
 function stepState(step: RunStep | undefined): StepState {
@@ -101,30 +89,44 @@ function stepDetail(state: StepState, step: RunStep | undefined): string {
   }
 }
 
+/** A step key without the workflow's name in front of it: "media2doc.Transcribe" is "Transcribe". */
+function stepName(key: string): string {
+  return key.slice(key.lastIndexOf('.') + 1)
+}
+
 /**
  * The steps of a run in the order the workflow runs them. A step the workflow names
  * and the run has not reported is upcoming. A step the run reported and the
  * workflow does not name is shown after the others, under its key.
  */
 export function stepViews(steps: RunStep[] | null | undefined, workflow: Pick<Workflow, 'steps'> | undefined): StepView[] {
-  const reported = new Map((steps ?? []).map((step) => [step.key, step]))
   const catalog = workflow?.steps ?? []
-  const known = new Set(catalog.map((step) => step.key))
-  const ordered = [
-    ...catalog,
-    ...(steps ?? []).filter((step) => !known.has(step.key)).map((step) => ({ key: step.key, label: step.key })),
-  ]
+  // A step is the workflow's when its key matches, or when only the workflow's
+  // name in front of it differs: a run recorded before the workflow was renamed
+  // (video.Transcribe) still belongs to the step it is now (media2doc.Transcribe).
+  const catalogKeyOf = (key: string) =>
+    catalog.find((item) => item.key === key)?.key ?? catalog.find((item) => stepName(item.key) === stepName(key))?.key
+  const reported = new Map<string, RunStep>()
+  const unknown: RunStep[] = []
+  for (const step of steps ?? []) {
+    const key = catalogKeyOf(step.key)
+    if (key) reported.set(key, step)
+    else unknown.push(step)
+  }
+  const ordered = [...catalog, ...unknown.map((step) => ({ key: step.key, label: step.key }))]
 
   return ordered.map(({ key, label }) => {
-    const step = reported.get(key)
+    const step = reported.get(key) ?? unknown.find((item) => item.key === key)
     const state = stepState(step)
     const live = state === 'current' || state === 'paused'
+    const ended = state === 'done' || state === 'failed' || state === 'canceled'
     return {
       key,
       label,
       state,
       detail: stepDetail(state, step),
       progress: live && step?.measured ? step.fraction : undefined,
+      durationMs: ended ? spanMs(step?.dateStarted, step?.dateUpdated) : undefined,
     }
   })
 }

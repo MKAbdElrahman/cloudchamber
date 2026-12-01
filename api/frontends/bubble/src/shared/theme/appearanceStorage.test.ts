@@ -1,82 +1,31 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
-import {
-  APPEARANCE_STORAGE_KEY,
-  applyAppearanceToDocument,
-  readAppearance,
-  writeAppearance,
-} from './appearanceStorage'
+import { APPEARANCE_STORAGE_KEY, readAppearance, writeAppearance } from './appearanceStorage'
 
+// The tests run without a browser: a Map stands in for localStorage.
 const storage = new Map<string, string>()
-
-afterEach(() => {
-  storage.clear()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  },
 })
 
-function installMockStorage() {
-  const mock = {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      storage.set(key, value)
-    },
-    removeItem: (key: string) => {
-      storage.delete(key)
-    },
-  }
-  Object.defineProperty(globalThis, 'localStorage', { value: mock, configurable: true })
-}
+describe('appearance storage', () => {
+  beforeEach(() => storage.clear())
 
-describe('appearanceStorage', () => {
-  it('round-trips v1 snapshot', () => {
-    installMockStorage()
-    writeAppearance({ v: 1, themeId: 'stone', colorMode: 'dark' })
-    const read = readAppearance()
-    expect(read.themeId).toBe('stone')
-    expect(read.colorMode).toBe('dark')
-    expect(localStorage.getItem(APPEARANCE_STORAGE_KEY)).toContain('"v":1')
+  it('defaults to the CloudChamber theme and the system mode', () => {
+    expect(readAppearance()).toEqual({ themeId: 'cloudchamber', colorMode: 'system' })
   })
 
-  it('sets data-theme for an explicit mode and clears an inline color-scheme pin', () => {
-    const attrs = new Map<string, string>()
-    const root = {
-      style: {
-        colorScheme: 'dark',
-        removeProperty(name: string) {
-          if (name === 'color-scheme') this.colorScheme = ''
-        },
-      },
-      setAttribute(name: string, value: string) {
-        attrs.set(name, value)
-      },
-      removeAttribute(name: string) {
-        attrs.delete(name)
-      },
-      getAttribute(name: string) {
-        return attrs.get(name) ?? null
-      },
-    }
-    Object.defineProperty(globalThis, 'document', {
-      value: { documentElement: root },
-      configurable: true,
-    })
-
-    applyAppearanceToDocument({ v: 1, themeId: 'neutral', colorMode: 'light' })
-    expect(root.getAttribute('data-theme')).toBe('light')
-    expect(root.getAttribute('data-astryx-theme')).toBe('neutral')
-    expect(root.style.colorScheme).toBe('')
-
-    applyAppearanceToDocument({ v: 1, themeId: 'stone', colorMode: 'system' })
-    expect(root.getAttribute('data-theme')).toBeNull()
-    expect(root.getAttribute('data-astryx-theme')).toBe('stone')
+  it('reads back what it wrote', () => {
+    writeAppearance({ themeId: 'stone', colorMode: 'dark' })
+    expect(readAppearance()).toEqual({ themeId: 'stone', colorMode: 'dark' })
   })
 
-  it('migrates legacy keys into v1', () => {
-    installMockStorage()
-    localStorage.setItem('cloudchamber.astryx-theme', 'matcha')
-    localStorage.setItem('cloudchamber.astryx-color-mode', 'light')
-    const read = readAppearance()
-    expect(read.themeId).toBe('matcha')
-    expect(read.colorMode).toBe('light')
-    expect(localStorage.getItem(APPEARANCE_STORAGE_KEY)).not.toBeNull()
+  it('ignores values it does not know', () => {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ themeId: 'nope', colorMode: 'sepia' }))
+    expect(readAppearance()).toEqual({ themeId: 'cloudchamber', colorMode: 'system' })
   })
 })

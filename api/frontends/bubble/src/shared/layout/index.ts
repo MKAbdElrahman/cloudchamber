@@ -1,21 +1,18 @@
-export { AccountFooter } from './AccountFooter'
 export { AppChrome } from './AppChrome'
+export { NoticeBanner } from './NoticeBanner'
 export { PageHeader } from './PageHeader'
-export { PendingLines } from './PendingLines'
+export { TableSkeleton, TextSkeleton } from './Skeletons'
+export { StatusLabel } from './StatusLabel'
 export {
-  PAGE_CONTENT_WIDTH,
-  PIPELINE_DRAWER_WIDTH,
-  RECORDING_DIALOG_WIDTH,
-  SIDE_PANEL_WIDTH,
-  SIGN_IN_CONTENT_WIDTH,
-  TEXT_CONTENT_WIDTH,
+  DETAIL_CONTENT_WIDTH,
+  DETAIL_PANEL_WIDTH,
+  FORM_DIALOG_WIDTH,
   WORKSPACE_CONTENT_PADDING,
 } from './contentSurface'
 export { SHELL_NARROW_QUERY } from './shellBreakpoint'
 export { WorkspacePage } from './WorkspacePage'
 export type { WorkspaceSection } from './workspace'
 export {
-  projectIdFromPath,
   WORKSPACE_PATHS,
   workspaceSectionFromPath,
 } from './workspacePaths'

@@ -1,12 +1,9 @@
 import { useState } from 'react'
 
 import { Banner } from '@astryxdesign/core/Banner'
-import { VStack } from '@astryxdesign/core/Layout'
-import { Heading } from '@astryxdesign/core/Text'
 import { Button } from '@astryxdesign/core/Button'
-
-import { SIGN_IN_CONTENT_WIDTH } from '@/shared/layout'
-import { WORKSPACE_GAP } from '@/shared/spacing'
+import { VStack } from '@astryxdesign/core/Layout'
+import { Text } from '@astryxdesign/core/Text'
 
 import { authDefaults } from './api'
 
@@ -15,6 +12,7 @@ function continueWithGoogle() {
   window.location.assign(`${base}/api/auth/google`)
 }
 
+/** Sign-in: the product's name and the single way in. */
 export function LoginPanel() {
   const [error] = useState<string | null>(() => {
     const message = new URLSearchParams(window.location.search).get('error')
@@ -22,8 +20,10 @@ export function LoginPanel() {
   })
 
   return (
-    <VStack gap={WORKSPACE_GAP.section} width="100%" maxWidth={SIGN_IN_CONTENT_WIDTH} hAlign="stretch">
-      <Heading level={1}>Welcome back</Heading>
+    <VStack gap={8} hAlign="center">
+      <Text type="display-1" as="h1">
+        CloudChamber
+      </Text>
 
       {error ? <Banner status="error" title="Could not sign in" description={error} /> : null}
 

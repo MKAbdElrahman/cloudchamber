@@ -1,5 +1,5 @@
 import { AppShell } from '@astryxdesign/core/AppShell'
-import { VStack } from '@astryxdesign/core/Layout'
+import { Center } from '@astryxdesign/core/Center'
 
 import { WORKSPACE_CONTENT_PADDING } from '@/shared/layout'
 
@@ -11,10 +11,10 @@ import { LoginPanel } from './LoginPanel'
  */
 export function SignInExperience() {
   return (
-    <AppShell height="fill" contentPadding={WORKSPACE_CONTENT_PADDING} variant="elevated">
-      <VStack height="100%" vAlign="center" hAlign="center" width="100%">
+    <AppShell height="fill" contentPadding={WORKSPACE_CONTENT_PADDING} variant="surface">
+      <Center axis="both" height="100%">
         <LoginPanel />
-      </VStack>
+      </Center>
     </AppShell>
   )
 }

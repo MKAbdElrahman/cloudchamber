@@ -1,53 +1,58 @@
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import { Step, Stepper } from '@astryxdesign/core/Stepper'
+import { Text } from '@astryxdesign/core/Text'
 
-import type { StepView } from './runState'
+import { formatDuration } from './duration'
+import type { StepState, StepView } from './runState'
 
-/** One bar for the step that is running or paused. The label is its sentence and the value is the percent. */
-function stepBar(step: StepView) {
-  if (step.state !== 'current' && step.state !== 'paused') return null
-  const known = step.progress != null
-  if (step.state === 'paused' && !known) return null
-  return (
-    <ProgressBar
-      label={step.detail || step.label}
-      value={known ? Math.round((step.progress ?? 0) * 100) : 0}
-      hasValueLabel={known}
-      isIndeterminate={!known}
-      variant={step.state === 'paused' ? 'neutral' : 'accent'}
-    />
-  )
+/** A stopped step's color: Astryx's semantic status. Steps that ran or wait keep the Stepper's own. */
+const STATUS: Partial<Record<StepState, 'error' | 'warning'>> = {
+  failed: 'error',
+  canceled: 'warning',
 }
 
-function stepStatus(step: StepView): 'error' | 'warning' | undefined {
-  switch (step.state) {
-    case 'failed':
-      return 'error'
-    case 'canceled':
-      return 'warning'
-    case 'done':
-    case 'current':
-    case 'paused':
-    case 'upcoming':
-      return undefined
-  }
+/** On the label row's end: a live step's percent, or how long an ended step took. */
+function stepEnd(step: StepView): string | undefined {
+  if ((step.state === 'current' || step.state === 'paused') && step.progress != null) return `${Math.round(step.progress * 100)}%`
+  if (step.durationMs != null) return formatDuration(step.durationMs)
+  return undefined
 }
 
-/** The steps of a run of any workflow, in order, with the live one showing how far it has got. */
-export function RunSteps({ steps, activeStep, label }: { steps: StepView[]; activeStep: number; label: string }) {
+/**
+ * The steps of a run of any workflow, in Astryx's vertical Stepper: done steps
+ * carry its check, the step the run is on is the active one (a spinner while
+ * it works, its progress beneath), and a step that failed or was canceled
+ * takes the error or warning status.
+ */
+export function RunSteps({ steps, label }: { steps: StepView[]; label: string }) {
+  const firstOpen = steps.findIndex((step) => step.state !== 'done')
+  const activeStep = firstOpen === -1 ? steps.length : firstOpen
+
   return (
-    <Stepper orientation="vertical" activeStep={activeStep} label={label}>
+    <Stepper activeStep={activeStep} orientation="vertical" label={label}>
       {steps.map((step, index) => {
-        const bar = stepBar(step)
+        const end = stepEnd(step)
+        const isLive = step.state === 'current' || step.state === 'paused'
         return (
           <Step
             key={step.key}
             step={index}
             label={step.label}
-            description={bar ? undefined : step.detail || undefined}
-            status={stepStatus(step)}
+            description={step.detail || undefined}
+            status={STATUS[step.state]}
+            indicator={step.state === 'current' ? <Spinner size="sm" aria-label="Running" /> : 'auto'}
+            endContent={end ? <Text type="supporting">{end}</Text> : undefined}
           >
-            {bar}
+            {isLive ? (
+              <ProgressBar
+                label={step.detail || step.label}
+                isLabelHidden
+                value={Math.round((step.progress ?? 0) * 100)}
+                isIndeterminate={step.progress == null}
+                variant={step.state === 'paused' ? 'neutral' : 'accent'}
+              />
+            ) : undefined}
           </Step>
         )
       })}

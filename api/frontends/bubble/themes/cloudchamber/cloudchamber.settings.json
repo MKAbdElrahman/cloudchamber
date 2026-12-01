@@ -1,0 +1,19 @@
+{
+  "name": "cloudchamber",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "headings",
+      "value": "light",
+      "source": "dial",
+      "axis": "weight"
+    },
+    {
+      "thing": "corners",
+      "value": "round",
+      "source": "dial"
+    }
+  ],
+  "lifted": []
+}

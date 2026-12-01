@@ -1,38 +1,36 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { HStack, VStack } from '@astryxdesign/core/Layout'
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
-import { Banner } from '@astryxdesign/core/Banner'
+import { useImperativeAlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Button } from '@astryxdesign/core/Button'
 import { ContextMenu, type ContextMenuOption } from '@astryxdesign/core/ContextMenu'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { List, ListItem } from '@astryxdesign/core/List'
+import { Link } from '@astryxdesign/core/Link'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { Table, pixel, proportional, useTableSortable, useTableSortableState, type TableColumn } from '@astryxdesign/core/Table'
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
+import { Text } from '@astryxdesign/core/Text'
+import { Timestamp } from '@astryxdesign/core/Timestamp'
+import { Icon } from '@astryxdesign/core/Icon'
+import { FolderIcon, FolderPlusIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useToast } from '@astryxdesign/core/Toast'
+import { usePageCommands } from '@/app/commandPalette'
 import {
   createProject,
   deleteProject,
-  listProjects,
   projectErrorMessage,
   updateProject,
   useProjects,
   type Project,
 } from '@/features/projects'
-import { jobNeedsOpen, listJobs, type Conversion } from '@/features/conversion'
-import { filesFromJob } from '@/features/outputs'
-import { PAGE_CONTENT_WIDTH, PageHeader, PendingLines, WorkspacePage, WORKSPACE_PATHS } from '@/shared/layout'
-import { WORKSPACE_GAP } from '@/shared/spacing'
+import { NoticeBanner, PageHeader, TableSkeleton, WorkspacePage, WORKSPACE_PATHS } from '@/shared/layout'
+
+import { NameDialog } from './NameDialog'
 
 type ProjectsHomePageProps = {
   token: string
-}
-
-function countLabel(count: number, singular: string, plural: string): string {
-  return `${count} ${count === 1 ? singular : plural}`
 }
 
 type ProjectTileProps = {
@@ -41,23 +39,12 @@ type ProjectTileProps = {
   onDelete: (project: Project) => void
 }
 
-function projectSummary(files: number, countsReady: boolean): string | null {
-  if (!countsReady) return null
-  if (files === 0) return 'No documents yet.'
-  return `${countLabel(files, 'document', 'documents')}.`
-}
-
-type ProjectScope = {
-  jobsByProject: Record<string, Conversion[]>
-}
-
-function projectFileCount(
-  projectId: string,
-  scope: ProjectScope | undefined,
-  countsPending: boolean,
-): number {
-  if (countsPending || !scope) return 0
-  return (scope.jobsByProject[projectId] ?? []).reduce((count, job) => count + filesFromJob(job).length, 0)
+interface ProjectRow extends Record<string, unknown> {
+  id: string
+  project: Project
+  /** Sort keys: the name and when it last changed. */
+  name: string
+  updated: string
 }
 
 function projectActions(
@@ -115,49 +102,30 @@ export function ProjectsHomePage({ token }: ProjectsHomePageProps) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const projects = useProjects()
-  const [isCreating, setCreating] = useState(false)
-  const [createName, setCreateName] = useState('')
-  const [renaming, setRenaming] = useState<Project | null>(null)
-  const [renameName, setRenameName] = useState('')
-  const [deleting, setDeleting] = useState<Project | null>(null)
-
-  const scope = useQuery({
-    queryKey: ['conversions', 'home'],
-    queryFn: async () => {
-      const projectList = await listProjects(token)
-      const pairs = await Promise.all(
-        projectList.map(async (project) => [project.id, await listJobs(token, project.id)] as const),
-      )
-      return {
-        jobsByProject: Object.fromEntries(pairs) as Record<string, Conversion[]>,
-      }
-    },
-    staleTime: 0,
-    // While a job in any project is moving, the list is read again every two seconds.
-    refetchInterval: (query) =>
-      Object.values(query.state.data?.jobsByProject ?? {}).some((jobs) => jobs.some(jobNeedsOpen)) ? 2000 : false,
-  })
+  // Which name dialog is up: a new project, or renaming one. The key starts its field over each time.
+  const [naming, setNaming] = useState<{ project?: Project; key: number } | null>(null)
+  const confirm = useImperativeAlertDialog()
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ['projects'] })
-    await queryClient.invalidateQueries({ queryKey: ['conversions', 'home'] })
   }
 
   const create = useMutation({
     mutationFn: (name: string) => createProject(token, name),
     onSuccess: async (project) => {
       await refresh()
-      setCreateName('')
-      setCreating(false)
+      setNaming(null)
+      toast({ body: `Created ${project.name}` })
       navigate(WORKSPACE_PATHS.project(project.id))
     },
   })
 
   const rename = useMutation({
-    mutationFn: (project: Project) => updateProject(token, project.id, renameName),
-    onSuccess: async () => {
+    mutationFn: ({ project, name }: { project: Project; name: string }) => updateProject(token, project.id, name),
+    onSuccess: async (_done, { name }) => {
       await refresh()
-      setRenaming(null)
+      setNaming(null)
+      toast({ body: `Renamed to ${name}` })
     },
   })
 
@@ -165,125 +133,149 @@ export function ProjectsHomePage({ token }: ProjectsHomePageProps) {
     mutationFn: (project: Project) => deleteProject(token, project.id),
     onSuccess: async (_removed, project) => {
       await refresh()
-      setDeleting(null)
+      confirm.hide()
       toast({ body: `Deleted ${project.name}` })
+    },
+    onError: (error, project) => {
+      confirm.hide()
+      toast({ body: `Could not delete ${project.name}: ${projectErrorMessage(error)}`, type: 'error' })
     },
   })
 
+  function openCreate() {
+    create.reset()
+    setNaming({ key: Date.now() })
+  }
+
+  usePageCommands([{ id: 'new-project', label: 'New project', keys: 'n', run: openCreate }])
+
+  function openRename(project: Project) {
+    rename.reset()
+    setNaming({ project, key: Date.now() })
+  }
+
+  function openDelete(project: Project) {
+    remove.reset()
+    const options = {
+      title: 'Delete project?',
+      description: `“${project.name}” will be deleted. This cannot be undone.`,
+      actionLabel: 'Delete',
+    }
+    confirm.show({
+      ...options,
+      onAction: () => {
+        // The dialog stays up, its button busy, until the project is gone.
+        confirm.show({ ...options, isActionLoading: true, onAction: () => undefined })
+        remove.mutate(project)
+      },
+    })
+  }
+
   const rows = projects.data ?? []
-  const projectsEmpty = rows.length === 0 && !projects.isPending && !projects.isError
+  const { sortedData, sortConfig } = useTableSortableState<ProjectRow>({
+    data: rows.map((project) => ({ id: project.id, project, name: project.name, updated: project.dateUpdated })),
+    defaultSort: [{ sortKey: 'updated', direction: 'descending' }],
+  })
+  const sortable = useTableSortable<ProjectRow>(sortConfig)
+  const columns: TableColumn<ProjectRow>[] = [
+    {
+      key: 'name',
+      header: 'Name',
+      sortable: true,
+      width: proportional(3),
+      renderCell: (row) => (
+        <ProjectMenu project={row.project} onRename={openRename} onDelete={openDelete}>
+          <HStack gap={2} vAlign="center">
+            <Icon icon={FolderIcon} color="secondary" />
+            <Link href={WORKSPACE_PATHS.project(row.id)}>{row.project.name}</Link>
+          </HStack>
+        </ProjectMenu>
+      ),
+    },
+    {
+      key: 'updated',
+      header: 'Modified',
+      sortable: true,
+      width: proportional(1),
+      renderCell: (row) => <Timestamp value={row.project.dateUpdated} format="relative" />,
+    },
+    {
+      key: 'actions',
+      header: <VisuallyHidden>Actions</VisuallyHidden>,
+      width: pixel(56),
+      align: 'end',
+      renderCell: (row) => <ProjectMoreMenu project={row.project} onRename={openRename} onDelete={openDelete} />,
+    },
+  ]
 
   return (
     <WorkspacePage
-      contentWidth={PAGE_CONTENT_WIDTH}
       header={
         <PageHeader
           title="Projects"
-          end={
-            projectsEmpty ? undefined : <Button label="New project" variant="primary" onClick={() => setCreating(true)} />
-          }
+          meta={projects.data ? [<Text key="count" color="secondary">{rows.length === 1 ? '1 project' : `${rows.length} projects`}</Text>] : []}
+          actions={<Button label="New project" variant="primary" tooltip="New project (N)" icon={<Icon icon={PlusIcon} />} onClick={openCreate} />}
         />
       }
     >
-      {projects.isError ? (
-        <Banner status="error" title="Could not load projects" description={projectErrorMessage(projects.error)} />
-      ) : null}
-      {rows.length === 0 && !projects.isPending && !projects.isError ? (
-        <EmptyState
-          title="No projects yet"
-          isCompact
-          actions={<Button label="New project" variant="primary" onClick={() => setCreating(true)} />}
-        />
-      ) : null}
-      {projects.isPending || rows.length > 0 ? (
-        <>
-          {projects.isPending && rows.length === 0 ? <PendingLines variant="rows" /> : null}
-          {rows.length > 0 ? (
-            <List density="spacious" aria-label="Projects">
-              {rows.map((project) => {
-                const files = projectFileCount(project.id, scope.data, scope.isPending)
-                const summary = projectSummary(files, !scope.isPending)
-                const openRename = (item: Project) => {
-                  setRenameName(item.name)
-                  setRenaming(item)
-                }
-                return (
-                  <ProjectMenu
-                    key={project.id}
-                    project={project}
-                    onRename={openRename}
-                    onDelete={setDeleting}
-                    role="presentation"
-                  >
-                    <ListItem
-                      href={WORKSPACE_PATHS.project(project.id)}
-                      label={project.name}
-                      description={summary ?? undefined}
-                      endContent={<ProjectMoreMenu project={project} onRename={openRename} onDelete={setDeleting} />}
-                    />
-                  </ProjectMenu>
-                )
-              })}
-            </List>
-          ) : null}
-        </>
-      ) : null}
+      <VStack gap={4}>
+        {projects.isError ? (
+          <NoticeBanner
+            status="error"
+            title="Could not load the projects"
+            description={projectErrorMessage(projects.error)}
+            endContent={<Button label="Retry" variant="secondary" onClick={() => void projects.refetch()} isLoading={projects.isFetching} />}
+          />
+        ) : null}
+        {projects.isPending ? <TableSkeleton label="Loading the projects" /> : null}
+        {projects.isSuccess ? (
+          <Table<ProjectRow>
+            data={sortedData}
+            columns={columns}
+            idKey="id"
+            density="balanced"
+            dividers="rows"
+            textOverflow="truncate"
+            hasHover
+            plugins={{ sortable }}
+            aria-label="Projects"
+            emptyState={
+              <EmptyState
+                icon={<Icon icon={FolderPlusIcon} size="lg" />}
+                title="No projects yet"
+                headingLevel={2}
+                actions={<Button label="New project" variant="primary" icon={<Icon icon={PlusIcon} />} onClick={openCreate} />}
+              />
+            }
+          />
+        ) : null}
+      </VStack>
 
-      <Dialog isOpen={isCreating} onOpenChange={setCreating} purpose="form">
-        <DialogHeader title="New project" onOpenChange={setCreating} />
-        <VStack gap={WORKSPACE_GAP.group}>
-          {create.isError ? (
-            <Banner status="error" title="Could not create the project" description={projectErrorMessage(create.error)} />
-          ) : null}
-          <TextInput label="Name" value={createName} onChange={setCreateName} />
-          <HStack gap={WORKSPACE_GAP.local} justify="end">
-            <Button label="Cancel" variant="secondary" onClick={() => setCreating(false)} />
-            <Button
-              label="Create"
-              variant="primary"
-              isDisabled={!createName.trim() || create.isPending}
-              isLoading={create.isPending}
-              onClick={() => create.mutate(createName)}
-            />
-          </HStack>
-        </VStack>
-      </Dialog>
-
-      <Dialog isOpen={renaming !== null} onOpenChange={(open) => { if (!open) setRenaming(null) }} purpose="form">
-        <DialogHeader title="Rename project" onOpenChange={(open) => { if (!open) setRenaming(null) }} />
-        <VStack gap={WORKSPACE_GAP.group}>
-          {rename.isError ? (
-            <Banner status="error" title="Could not rename the project" description={projectErrorMessage(rename.error)} />
-          ) : null}
-          <TextInput label="Name" value={renameName} onChange={setRenameName} />
-          <HStack gap={WORKSPACE_GAP.local} justify="end">
-            <Button label="Cancel" variant="secondary" onClick={() => setRenaming(null)} />
-            <Button
-              label="Save"
-              variant="primary"
-              isDisabled={!renameName.trim() || rename.isPending}
-              isLoading={rename.isPending}
-              onClick={() => { if (renaming) rename.mutate(renaming) }}
-            />
-          </HStack>
-        </VStack>
-      </Dialog>
-
-      <AlertDialog
-        isOpen={deleting !== null}
-        onOpenChange={(open) => { if (!open) setDeleting(null) }}
-        title="Delete project"
-        description={
-          remove.isError
-            ? projectErrorMessage(remove.error)
-            : deleting
-              ? deleting.name
-              : 'This project goes away.'
+      <NameDialog
+        key={naming?.key}
+        isOpen={naming != null}
+        onOpenChange={(open) => {
+          if (!open) setNaming(null)
+        }}
+        title={naming?.project ? 'Rename project' : 'New project'}
+        actionLabel={naming?.project ? 'Save' : 'Create'}
+        initialName={naming?.project?.name}
+        isPending={create.isPending || rename.isPending}
+        error={
+          create.isError
+            ? { title: 'Could not create the project', description: projectErrorMessage(create.error) }
+            : rename.isError
+              ? { title: 'Could not rename the project', description: projectErrorMessage(rename.error) }
+              : undefined
         }
-        actionLabel="Delete"
-        isActionLoading={remove.isPending}
-        onAction={() => { if (deleting) remove.mutate(deleting) }}
+        onSubmit={(name) => {
+          const project = naming?.project
+          if (project) rename.mutate({ project, name })
+          else create.mutate(name)
+        }}
       />
+
+      {confirm.element}
     </WorkspacePage>
   )
 }

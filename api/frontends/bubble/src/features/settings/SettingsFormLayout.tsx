@@ -1,42 +1,41 @@
 import type { ReactNode } from 'react'
 
-import { Icon } from '@astryxdesign/core/Icon'
+import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
 import { ListItem } from '@astryxdesign/core/List'
-import { Text } from '@astryxdesign/core/Text'
+import { Heading, Text } from '@astryxdesign/core/Text'
 
-import { WORKSPACE_GAP } from '@/shared/spacing'
-import { SHELL_ICON_COLOR } from '@/shared/theme'
+/**
+ * One settings section, as the Astryx settings template lays it out: the
+ * heading, with its controls beside it. The two stack on a narrow screen.
+ */
+export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
+      <Heading level={3} accessibilityLevel={2}>
+        {title}
+      </Heading>
+      <VStack gap={4}>{children}</VStack>
+    </Grid>
+  )
+}
 
-type IconComponent = React.ComponentType<React.SVGProps<SVGSVGElement>>
-
+/** One settings row: a title, its value or note below, and an optional control at the end. */
 export function SettingsRow({
   title,
   description,
-  icon,
   control,
-  detail,
 }: {
   title: string
-  description?: string
-  icon: IconComponent
+  /** Plain text is shown as supporting text. Pass a node for a timestamp or a placeholder. */
+  description?: ReactNode
   control?: ReactNode
-  detail?: ReactNode
 }) {
-  const supporting =
-    description != null || detail != null ? (
-      <VStack gap={WORKSPACE_GAP.group}>
-        {description != null ? <Text type="supporting">{description}</Text> : null}
-        {detail}
-      </VStack>
-    ) : undefined
-
   return (
     <ListItem
       label={title}
-      description={supporting}
+      description={typeof description === 'string' ? <Text type="supporting">{description}</Text> : description}
       align="first-line"
-      startContent={<Icon icon={icon} size="sm" color={SHELL_ICON_COLOR} />}
       endContent={control}
     />
   )

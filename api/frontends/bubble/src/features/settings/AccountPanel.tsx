@@ -4,16 +4,14 @@ import { useQuery } from '@tanstack/react-query'
 import { Avatar } from '@astryxdesign/core/Avatar'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { HStack, VStack } from '@astryxdesign/core/Layout'
-import { List } from '@astryxdesign/core/List'
+import { VStack } from '@astryxdesign/core/Layout'
 import { Spinner } from '@astryxdesign/core/Spinner'
-import { Text } from '@astryxdesign/core/Text'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 
 import { accountDisplayLabel, isUserUuid, parseServiceJwt, roleLabel, useSession } from '@/shared/auth'
 
 import { fetchAccount } from './accountApi'
-import { SettingsRow, SettingsSection } from './SettingsFormLayout'
+import { SettingsGroup, SettingsRow } from './SettingsFormLayout'
 
 function rolesLine(roles: string[]): string {
   if (roles.length === 0) return 'Member'
@@ -46,7 +44,7 @@ export function AccountPanel() {
   ) : loading ? <PendingValue /> : 'Not available.'
 
   return (
-    <VStack gap={8}>
+    <VStack gap={4}>
       {accountQuery.isError ? (
         <Banner
           status="error"
@@ -55,21 +53,11 @@ export function AccountPanel() {
         />
       ) : null}
       {account && !account.enabled ? <Banner status="warning" title="This account is disabled" /> : null}
-      <SettingsSection title="Profile">
-        <HStack gap={3} vAlign="center">
-          <Avatar name={name} size="lg" />
-          <VStack gap={0}>
-            <Text weight="semibold">{name}</Text>
-            <Text type="supporting" color="secondary">
-              {rolesLine(roles)}
-            </Text>
-          </VStack>
-        </HStack>
-        <List density="balanced" hasDividers aria-label="Account details">
-          <SettingsRow title="Email" description={email} />
-          {userId ? <SettingsRow title="Member since" description={memberSince} /> : null}
-        </List>
-      </SettingsSection>
+      <SettingsGroup title="Profile">
+        <SettingsRow title={name} description={rolesLine(roles)} start={<Avatar name={name} size="lg" />} />
+        <SettingsRow title="Email" end={email} />
+        {userId ? <SettingsRow title="Member since" end={memberSince} /> : null}
+      </SettingsGroup>
     </VStack>
   )
 }

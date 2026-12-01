@@ -1,42 +1,51 @@
 import type { ReactNode } from 'react'
 
-import { Grid } from '@astryxdesign/core/Grid'
 import { VStack } from '@astryxdesign/core/Layout'
-import { ListItem } from '@astryxdesign/core/List'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { Card } from '@astryxdesign/core/Card'
 import { Heading, Text } from '@astryxdesign/core/Text'
 
 /**
- * One settings section, as the Astryx settings template lays it out: the
- * heading, with its controls beside it. The two stack on a narrow screen.
+ * One group of settings, as the settings of a phone or a desktop group them:
+ * a quiet heading, then its rows together on one soft surface, a line between
+ * them.
  */
-export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Grid columns={{ minWidth: 320, max: 3 }} gap={10}>
-      <Heading level={3} accessibilityLevel={2}>
+    <VStack gap={3}>
+      <Heading level={4} accessibilityLevel={2} color="secondary">
         {title}
       </Heading>
-      <VStack gap={4}>{children}</VStack>
-    </Grid>
+      <Card variant="muted" padding={0}>
+        <List density="spacious" hasDividers aria-label={title}>
+          {children}
+        </List>
+      </Card>
+    </VStack>
   )
 }
 
-/** One settings row: a title, its value or note below, and an optional control at the end. */
+/** One setting: its name at the start, and its control or its value at the end of the same row. */
 export function SettingsRow({
   title,
+  start,
   description,
-  control,
+  end,
 }: {
   title: string
-  /** Plain text is shown as supporting text. Pass a node for a timestamp or a placeholder. */
-  description?: ReactNode
-  control?: ReactNode
+  /** Before the name: an avatar or an icon. */
+  start?: ReactNode
+  /** A quiet line under the name. */
+  description?: string
+  /** The control that changes it, or the value it has. Plain text is shown quietly. */
+  end?: ReactNode
 }) {
   return (
     <ListItem
       label={title}
-      description={typeof description === 'string' ? <Text type="supporting">{description}</Text> : description}
-      align="first-line"
-      endContent={control}
+      startContent={start}
+      description={description}
+      endContent={typeof end === 'string' ? <Text color="secondary">{end}</Text> : end}
     />
   )
 }

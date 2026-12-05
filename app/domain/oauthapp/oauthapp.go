@@ -41,15 +41,6 @@ type app struct {
 }
 
 func newApp(cfg Config) *app {
-	callbackBase := cfg.GoogleCallbackBase
-	if callbackBase == "" {
-		callbackBase = "http://127.0.0.1:6100"
-	}
-	bubbleURL := cfg.BubbleURL
-	if bubbleURL == "" {
-		bubbleURL = "http://127.0.0.1:5173"
-	}
-
 	if cfg.SessionSecret != "" {
 		store := sessions.NewCookieStore([]byte(cfg.SessionSecret))
 		store.Options.HttpOnly = true
@@ -59,7 +50,7 @@ func newApp(cfg Config) *app {
 	}
 
 	goth.UseProviders(
-		google.New(cfg.GoogleKey, cfg.GoogleSecret, callbackBase+"/api/auth/google/callback"),
+		google.New(cfg.GoogleKey, cfg.GoogleSecret, cfg.GoogleCallbackBase+"/api/auth/google/callback"),
 	)
 
 	gothic.GetProviderName = func(r *http.Request) (string, error) {
@@ -71,7 +62,7 @@ func newApp(cfg Config) *app {
 		log:       cfg.Log,
 		userBus:   cfg.UserBus,
 		tokenKey:  cfg.TokenKey,
-		bubbleURL: bubbleURL,
+		bubbleURL: cfg.BubbleURL,
 	}
 }
 

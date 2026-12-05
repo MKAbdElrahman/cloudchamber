@@ -804,6 +804,34 @@ admin-gui-start-build: admin-gui-build
 admin-gui-run: write-token-to-env admin-gui-start-build
 
 # ==============================================================================
+# Bubble Frontend
+
+BUBBLE_FRONTEND_PREFIX := ./api/frontends/bubble
+
+bubble-write-env:
+	echo "VITE_CLOUDCHAMBER_API_BASE=http://localhost:3000" > ${BUBBLE_FRONTEND_PREFIX}/.env
+	echo "VITE_AUTH_API_BASE=http://127.0.0.1:6100" >> ${BUBBLE_FRONTEND_PREFIX}/.env
+	echo "VITE_TUSD_ENDPOINT=http://localhost:8180/files/" >> ${BUBBLE_FRONTEND_PREFIX}/.env
+	echo "VITE_ARTIFACTS_BUCKET=cloudchamber-artifacts" >> ${BUBBLE_FRONTEND_PREFIX}/.env
+
+bubble-gui-install:
+	pnpm -C ${BUBBLE_FRONTEND_PREFIX} install
+
+bubble-gui-update:
+	pnpm -C ${BUBBLE_FRONTEND_PREFIX} update --latest
+
+bubble-gui-dev: bubble-gui-install
+	pnpm -C ${BUBBLE_FRONTEND_PREFIX} run dev
+
+bubble-gui-build: bubble-gui-install
+	pnpm -C ${BUBBLE_FRONTEND_PREFIX} run build
+
+bubble-gui-start-build: bubble-gui-build
+	pnpm -C ${BUBBLE_FRONTEND_PREFIX} run preview
+
+bubble-gui-run: bubble-write-env bubble-gui-start-build
+
+# ==============================================================================
 # Help command
 help:
 	@echo "Usage: make <command>"

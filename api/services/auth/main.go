@@ -86,7 +86,7 @@ func run(ctx context.Context, log *logger.Logger) error {
 			CallbackBase string `conf:"default:http://127.0.0.1:6100"`
 		}
 		Bubble struct {
-			URL string `conf:"default:http://127.0.0.1:5173"`
+			URL string `conf:"default:http://127.0.0.1:5180"`
 		}
 		Session struct {
 			Secret string `conf:"default:cloudchamber-dev-oauth-session,mask"`
